@@ -5,6 +5,11 @@ OUT="$ROOT/data/runs"
 mkdir -p "$OUT"
 cd "$ROOT"
 
+if ! command -v yosys >/dev/null 2>&1; then
+  echo "SYNTH_FAIL yosys_missing" | tee "$OUT/synth.log"
+  exit 1
+fi
+
 yosys -Q -p "
   read_verilog -I rtl rtl/fifo_mem.v rtl/fifo_ptr.v rtl/fifo_flags.v rtl/sync_fifo.v
   hierarchy -check -top sync_fifo

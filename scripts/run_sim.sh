@@ -17,4 +17,6 @@ iverilog -g2012 -I rtl -o "$OUT/tb_level_marks.vvp" \
 vvp "$OUT/tb_level_marks.vvp" | tee "$OUT/marks.log"
 grep -q "MARKS_PASS" "$OUT/marks.log"
 
+sh "$ROOT/scripts/run_overflow.sh"
+
 echo "SIM_SUITE_PASS" | tee -a "$OUT/sim.log"

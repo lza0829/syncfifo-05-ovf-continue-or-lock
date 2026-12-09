@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from typing import List
 
-from harness import level_table, synth_parse, wave_parse
+from harness import level_table, overflow_parse, synth_parse, wave_parse
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "data" / "runs"
@@ -28,16 +28,18 @@ def _run(script: str) -> tuple[bool, str]:
 
 def run_simulation() -> dict:
     ok, log = _run("run_sim.sh")
+    ovf_banner = overflow_parse.banner()
     lines = [ln for ln in log.splitlines() if ln.strip()][-14:]
     return {
         "title": "波形节选",
-        "summary": "六组激励与水位刻度激励均通过" if ok else "波形节选未通过",
+        "summary": "六组激励、水位刻度与满后连写夹具均通过" if ok else "波形节选未通过",
         "lines": lines or ["（无输出）"],
         "table": {
             "headers": ["项", "结果"],
             "rows": [
                 ["主激励", "通过" if ok else "失败"],
                 ["水位刻度激励", "通过" if ok else "失败"],
+                ["满后连写夹具", "通过" if ovf_banner == "OVERFLOW_PASS" else "失败"],
                 ["标记", wave_parse.sim_banner()],
             ],
         },
@@ -71,7 +73,8 @@ def run_synth() -> dict:
 
 def scoreboard_view() -> dict:
     rows = wave_parse.scenario_rows()
-    ok = all(r[2] == "过" for r in rows) if rows else False
+    ovf_ok = overflow_parse.consistent()
+    ok = (all(r[2] == "过" for r in rows) if rows else False) and ovf_ok
     banner = wave_parse.sim_banner()
     return {
         "title": "读写对拍",
@@ -79,8 +82,42 @@ def scoreboard_view() -> dict:
         "lines": [
             "对拍内容覆盖顺序灌排、交替读写、空读满写、中途复位、阈值灯位与同拍读写。",
             f"最近仿真标记：{banner}",
+            "溢出纪律对拍：" + ("两档相反且与政策一致" if ovf_ok else "未核过"),
         ],
         "table": {"headers": ["序号", "用例", "状态"], "rows": rows},
+        "ok": ok,
+    }
+
+
+def overflow_view() -> dict:
+    rows = overflow_parse.axis_rows()
+    ok = overflow_parse.consistent()
+    table_rows = []
+    for r in rows:
+        table_rows.append(
+            [
+                r.get("phase", ""),
+                "甲" if r.get("inst") == "jia" else "乙",
+                "溢钉锁队" if r.get("lock") == "1" else "丢弃续服",
+                "可续弹" if r.get("pop_continue") == "1" else "被挡住",
+                "冻结在深度" if r.get("level_frozen") == "1" else "随弹回落",
+                "相符" if overflow_parse.row_matches_policy(r) else "打架",
+            ]
+        )
+    return {
+        "title": "溢出纪律",
+        "summary": "两档相反且与政策对照一致" if ok else "溢出纪律尚未核过（请先跑波形节选）",
+        "lines": [
+            "丢弃续服：多写的字节不进队，溢出仅作可观测告警，合法弹出不被锁死。",
+            "溢钉锁队：第一次满后再写即钉死队形，写无效、弹出被挡住，对拍长度冻结在深度，清溢出后才解锁。",
+            "同一串满后连写夹具翻面重打两遍，两档在能否续弹与对拍长度是否冻结上必须相反。",
+            "甲乙两队各自独立：一队的溢出态不得锁死或串改另一队。",
+            f"最近夹具标记：{overflow_parse.banner()}",
+        ],
+        "table": {
+            "headers": ["遍次", "队列", "档位", "溢出后弹出", "对拍长度", "与政策对照"],
+            "rows": table_rows,
+        },
         "ok": ok,
     }
 
@@ -169,16 +206,20 @@ def run_suite() -> dict:
     sim = run_simulation()
     syn = run_synth()
     board = scoreboard_view()
+    ovf = overflow_view()
     flags = flags_view()
     levels = level_view()
     parts: List[str] = [
         f"波形节选：{'过' if sim['ok'] else '否'}",
         f"综合体检：{'过' if syn['ok'] else '否'}",
         f"读写对拍：{'过' if board['ok'] else '否'}",
+        f"溢出纪律：{'过' if ovf['ok'] else '否'}",
         f"满空灯位：{'过' if flags['ok'] else '否'}",
         f"水位刻度：{'过' if levels['ok'] else '否'}",
     ]
-    ok = bool(sim["ok"] and syn["ok"] and board["ok"] and flags["ok"] and levels["ok"])
+    ok = bool(
+        sim["ok"] and syn["ok"] and board["ok"] and ovf["ok"] and flags["ok"] and levels["ok"]
+    )
     return {
         "title": "合取总评",
         "summary": "全部通过" if ok else "未全部通过",

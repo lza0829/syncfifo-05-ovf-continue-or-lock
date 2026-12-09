@@ -64,6 +64,11 @@ def api_scoreboard():
     return ui_only(suite.scoreboard_view())
 
 
+@app.get("/api/overflow")
+def api_overflow():
+    return ui_only(suite.overflow_view())
+
+
 @app.get("/api/flags")
 def api_flags():
     return ui_only(suite.flags_view())

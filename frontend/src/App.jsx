@@ -15,6 +15,7 @@ const NAV = [
   ["/", "器件一览"],
   ["/wave", "波形节选"],
   ["/scoreboard", "读写对拍"],
+  ["/overflow", "溢出纪律"],
   ["/flags", "满空灯位"],
   ["/levels", "水位刻度"],
   ["/synth", "综合体检"],
@@ -122,6 +123,11 @@ function ScorePage() {
   return <Board title="读写对拍" data={data} err={err} busy={busy} onRefresh={load} />;
 }
 
+function OverflowPage() {
+  const { data, err, busy, load } = useUi("/api/overflow");
+  return <Board title="溢出纪律" data={data} err={err} busy={busy} onRefresh={load} />;
+}
+
 function FlagsPage() {
   const { data, err, busy, load } = useUi("/api/flags");
   return <Board title="满空灯位" data={data} err={err} busy={busy} onRefresh={load} />;
@@ -207,6 +213,7 @@ export default function App() {
         <Route path="/" element={<CatalogPage />} />
         <Route path="/wave" element={<WavePage />} />
         <Route path="/scoreboard" element={<ScorePage />} />
+        <Route path="/overflow" element={<OverflowPage />} />
         <Route path="/flags" element={<FlagsPage />} />
         <Route path="/levels" element={<LevelsPage />} />
         <Route path="/synth" element={<SynthPage />} />

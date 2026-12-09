@@ -38,11 +38,14 @@ module tb_level_marks;
         .wr_en(wr_en),
         .wr_data(wr_data),
         .rd_en(rd_en),
+        .ovf_lock_en(1'b0),
+        .ovf_clear(1'b0),
         .rd_data(rd_data),
         .full(full),
         .empty(empty),
         .almost_full(almost_full),
         .almost_empty(almost_empty),
+        .ovf(),
         .level(level)
     );
 
